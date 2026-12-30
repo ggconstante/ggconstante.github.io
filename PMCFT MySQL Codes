@@ -1,0 +1,243 @@
+CREATE database bzcwhytp8gabzkecpucx;
+SHOW databases;
+USE bzcwhytp8gabzkecpucx;
+
+CREATE TABLE pmcft_dances (
+    PMCFT_dance_id VARCHAR(10) PRIMARY KEY, -- making enough space for Dance ID's unique key values
+    PMCFT_dance_name VARCHAR(110) NOT NULL, -- making enough space for dance names 
+    PMCFT_dance_suites VARCHAR(50) NOT NULL -- making enough space for dance suites string declaration 
+);
+
+CREATE TABLE pmcft_events_performances (
+
+    dance_event_id VARCHAR(10) PRIMARY KEY, -- event or performance ID - this is UNIQUE 
+    event_name VARCHAR(110) NOT NULL, -- making enough space for event names 
+    event_date DATE NOT NULL, -- format YYYY-MM-DD
+    event_location VARCHAR(110) NOT NULL, -- making enough space for dance location  
+    event_type VARCHAR(110) NOT NULL  -- making enough space for event type 
+);
+
+CREATE TABLE pmcft_dance_event_mapping (
+
+    DE_mapping_id VARCHAR(10) PRIMARY KEY, 
+    DE_dance_id VARCHAR(15) NOT NULL,  
+    DE_event_id VARCHAR(15) NOT NULL
+);
+
+CREATE TABLE pmcft_inventory_master (
+
+    item_id VARCHAR(10) PRIMARY KEY, 
+    item_name VARCHAR(110),  
+    category VARCHAR(50) NOT NULL, 
+    item_description VARCHAR(110) NOT NULL,
+    total_quantity INT NOT NULL,
+    sewing_labor DECIMAL(5,2) NOT NULL,
+    material_cost DECIMAL(5,2) NOT NULL, -- be sure to use SELECT CONCAT('$', IM_price) AS however you want the new column name
+    sewing_plus_material_value DECIMAL(6,2) NOT NULL -- be sure to use SELECT CONCAT('$', IM_price) AS however you want the new column name
+);
+
+CREATE TABLE pmcft_inventory_assignment (
+
+    IA_assignment_id VARCHAR(10) PRIMARY KEY, 
+    IA_performer_id VARCHAR(10) NOT NULL,  
+    IA_performer_name VARCHAR(60) NOT NULL, -- do not constraint to UNIQUE since this value is likely repeating  
+    IA_dance_id VARCHAR(10) DEFAULT 'N/A',
+    IA_event_id VARCHAR(10) DEFAULT 'N/A',
+    item_id VARCHAR(10),
+    IA_item_name VARCHAR(110),
+    IA_quantity_assigned INT NOT NULL, 
+    IA_item_description VARCHAR(110) NOT NULL,
+    IA_sewing_plus_material_value DECIMAL(6,2) NOT NULL,
+    IA_status_action_transaction_notes VARCHAR(110),
+    Transferred_IA_recipient_name_member VARCHAR(110),
+    Received_IA_recipient_name_member VARCHAR(110),
+    FOREIGN KEY(item_id) REFERENCES pmcft_inventory_master(item_id) ON DELETE SET NULL
+
+);
+
+-- Costume Validation Webhook
+
+-- Count how many dances you have and their names:
+
+SELECT PMCFT_dance_name, PMCFT_dance_suites, COUNT(*) AS Occurences
+FROM pmcft_dances
+GROUP BY PMCFT_dance_name, PMCFT_dance_suites;
+
+-- Count the total number of occurences of each item based on its category and item name
+
+SELECT item_name, category, COUNT(*) AS Occurences
+FROM pmcft_inventory_master
+GROUP BY item_name, category
+LIMIT 545;
+
+-- Count the total number of TOP occurences within each category
+
+SELECT category, COUNT(item_name) AS Occurences
+FROM pmcft_inventory_master
+WHERE item_name = 'TOP'
+GROUP BY category
+LIMIT 545; 
+
+-- Which member has the most items
+
+SELECT IA_performer_name, COUNT(*) AS Repititions
+FROM pmcft_inventory_assignment
+GROUP BY IA_performer_name
+ORDER BY Repititions DESC;
+
+-- TOP 30 most expensive items
+
+SELECT CONCAT('$', FORMAT(IA_sewing_plus_material_value, 2)) AS Total_Value, IA_item_description
+FROM pmcft_inventory_assignment
+ORDER BY IA_sewing_plus_material_value DESC;
+
+SELECT DISTINCT IA_item_description, IA_sewing_plus_material_value
+FROM pmcft_inventory_assignment
+ORDER BY IA_sewing_plus_material_value DESC
+LIMIT 30; 
+
+-- Frequency count of item descriptions 
+
+SELECT IA_item_description, COUNT(*) AS Item_repeat
+FROM pmcft_inventory_assignment
+GROUP BY IA_item_description
+ORDER BY Item_repeat DESC
+LIMIT 542; 
+
+SELECT COUNT(DISTINCT IA_item_description) FROM pmcft_inventory_assignment;
+
+-- Shows the total number of items assigned to the member with the highest count
+
+SELECT CONCAT('$', FORMAT(SUM(IA_sewing_plus_material_value), 2)) AS Total_Value_On_Hand, IA_performer_name, IA_performer_id
+FROM pmcft_inventory_assignment
+GROUP BY IA_performer_name, IA_performer_id
+ORDER BY COUNT(*) DESC;
+
+-- Total Costume Inventory Value 
+
+SELECT CONCAT('$',FORMAT(SUM(IA_sewing_plus_material_value), 2)) AS Total_Value
+FROM pmcft_inventory_assignment;
+
+-- Select all rows and columns 
+
+SELECT * FROM pmcft_dances; 
+SELECT * FROM pmcft_events_performances;
+SELECT * FROM pmcft_dance_event_mapping;
+SELECT * FROM pmcft_inventory_master; 
+SELECT * FROM pmcft_inventory_assignment;
+SELECT IA_assignment_id, IA_performer_id, IA_performer_name, CONCAT('$',FORMAT(IA_sewing_plus_material_value, 2)) AS Formatted_Value FROM pmcft_inventory_assignment;  
+drop table pmcft_events_performances;
+drop table pmcft_inventory_assignment;
+drop table pmcft_dance_event_mapping;
+drop table pmcft_inventory_master;
+drop table pmcft_dances;
+
+SELECT IA_performer_id = 'P009', COUNT(IA_quantity_assigned), COUNT(IA_item_name = 'TOP')
+FROM pmcft_inventory_assignment
+WHERE IA_performer_id = 'P009';  
+
+-- Specific Count for some IA item names 
+
+SELECT COUNT(IA_item_name) AS Total_Count -- specific to inventory
+FROM pmcft_inventory_assignment
+WHERE IA_item_name = 'TOP' OR IA_item_name = 'SKIRT' OR IA_item_name = 'TAPIS' OR IA_item_name = 'ALAMPAY'
+ORDER BY IA_item_name; 
+
+ 
+-- This is how you find out everything about that specific member:
+
+SELECT IA_assignment_id, IA_performer_id, IA_performer_name, IA_dance_id, IA_event_id, IA_item_name, IA_quantity_assigned, IA_item_description, CONCAT('$',FORMAT(IA_sewing_plus_material_value, 2)) AS Formatted_Value
+FROM pmcft_inventory_assignment
+WHERE IA_performer_id LIKE 'P009';
+
+SELECT DISTINCT IA_performer_id, IA_performer_name
+FROM pmcft_inventory_assignment
+WHERE IA_performer_id = 'P001' OR IA_performer_id = 'P002' OR IA_performer_id = 'P003' OR IA_performer_id = 'P004' OR IA_performer_id = 'P004' OR
+IA_performer_id = 'P005' OR IA_performer_id = 'P006' OR IA_performer_id = 'P007' OR IA_performer_id = 'P008' OR IA_performer_id = 'P009' OR
+IA_performer_id = 'P010' OR IA_performer_id = 'P011' OR IA_performer_id = 'P012' OR IA_performer_id = 'P013' OR IA_performer_id = 'P014' OR
+IA_performer_id = 'P015' OR IA_performer_id = 'P016' OR IA_performer_id = 'P017' OR IA_performer_id = 'P018' OR IA_performer_id = 'P019'
+ORDER BY IA_performer_id ASC;
+
+SELECT * FROM pmcft_inventory_assignment
+WHERE IA_performer_id IN ('P001', 'P002', 'P003')
+ORDER BY IA_performer_id;
+
+-- checks key-value relationship is UNIQUE
+SELECT DISTINCT IA_performer_id, IA_performer_name
+FROM pmcft_inventory_assignment
+ORDER BY IA_performer_id ASC; 
+
+drop table pmcft_inventory_assignment;
+select * from pmcft_inventory_assignment;
+select * from pmcft_dance_event_mapping;
+select * from pmcft_events_performances;
+
+DELETE FROM pmcft_inventory_assignment
+WHERE IA_assignment_id = "A543"; 
+
+-- Detailed inventory for one performer/member
+
+WITH performer_inventory AS (
+    SELECT
+        ia.IA_performer_id,
+        ia.IA_performer_name,
+        ia.IA_item_name AS costume_item_name,
+        ia.IA_item_description AS costume_description,
+        ia.IA_quantity_assigned AS quantity_assigned,
+        d.PMCFT_dance_name AS dance_name,
+        ia.IA_sewing_plus_material_value AS assigned_costume_value
+
+    FROM pmcft_inventory_assignment AS ia
+
+    LEFT JOIN pmcft_dances AS d
+        ON ia.IA_dance_id = d.PMCFT_dance_id
+
+    WHERE ia.IA_performer_id = 'P009'
+)
+
+SELECT
+    IA_performer_id,
+    IA_performer_name,
+    costume_item_name,
+    costume_description,
+    quantity_assigned,
+    dance_name,
+    assigned_costume_value
+
+FROM (
+    -- Individual costume assignments
+    SELECT
+        IA_performer_id,
+        IA_performer_name,
+        costume_item_name,
+        costume_description,
+        quantity_assigned,
+        dance_name,
+        assigned_costume_value,
+        0 AS sort_order
+
+    FROM performer_inventory
+
+    UNION ALL
+
+    -- Grand total row
+    SELECT
+        NULL AS IA_performer_id,
+        NULL AS IA_performer_name,
+        'GRAND TOTAL' AS costume_item_name,
+        NULL AS costume_description,
+        SUM(quantity_assigned) AS quantity_assigned,
+        NULL AS dance_name,
+        SUM(assigned_costume_value) AS assigned_costume_value,
+        1 AS sort_order
+
+    FROM performer_inventory
+) AS combined_results
+
+ORDER BY
+    sort_order,
+    dance_name,
+    costume_item_name;
+
+
+
